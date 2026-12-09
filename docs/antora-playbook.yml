@@ -7,6 +7,13 @@ content:
     - url: ..
       start_path: docs
       branches: HEAD
+    # The pages link to these components.
+    - url: https://github.com/mrVanDalo/nixos-artifacts.git
+      start_path: docs
+      branches: HEAD
+    - url: https://github.com/mrVanDalo/nixos-artifacts-agenix.git
+      start_path: docs
+      branches: HEAD
 
 ui:
   bundle:

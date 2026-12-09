@@ -1,9 +1,13 @@
 {
-  description = "Description for the project";
+  description = "wire implementation of nixos-artifacts";
 
   inputs = {
     flake-parts.url = "github:hercules-ci/flake-parts";
+    nixos-artifacts.inputs.nixpkgs.follows = "nixpkgs";
+    nixos-artifacts.url = "github:mrVanDalo/nixos-artifacts";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    wire.inputs.nixpkgs.follows = "nixpkgs";
+    wire.url = "github:forallsys/wire";
   };
 
   outputs =
@@ -24,6 +28,8 @@
       partitionedAttrs.checks = "ci";
       partitionedAttrs.formatter = "ci";
       partitionedAttrs.devShells = "dev";
+      partitionedAttrs.nixosConfigurations = "dev";
+      partitionedAttrs.wire = "dev";
 
       # CI partition: lightweight inputs needed by CI runs (formatter checks,
       # website renderers, ...). Loaded by `nix flake check` / `nix fmt`.
@@ -43,31 +49,52 @@
         module = {
           imports = [
             ./nix/dev/devshells.nix
+            ./nix/dev/examples.nix
           ];
         };
       };
 
       perSystem =
+        { pkgs, system, ... }:
+        let
+          scripts = import ./scripts { inherit pkgs; };
+          wire-backend = inputs.nixos-artifacts.lib.mkBackend {
+            inherit pkgs;
+            name = "wire";
+            nixos_check = scripts.check;
+            nixos_serialize = scripts.serialize;
+            shared_check = scripts.check;
+            shared_serialize = scripts.serialize;
+            # wire deploys keys to NixOS nodes only. `mkBackend` requires the
+            # scripts; they reject the Home Manager context.
+            home_enabled = false;
+            home_check = scripts.check;
+            home_serialize = scripts.serialize;
+          };
+        in
         {
-          config,
-          self',
-          inputs',
-          pkgs,
-          system,
-          ...
-        }:
-        {
-          # Per-system attributes can be defined here. The self' and inputs'
-          # module parameters provide easy access to attributes of the same
-          # system.
-
-          # Equivalent to  inputs'.nixpkgs.legacyPackages.hello;
-          packages.default = pkgs.hello;
+          packages = {
+            inherit wire-backend;
+            default = inputs.nixos-artifacts.lib.mkArtifactCli {
+              inherit system;
+              backends = [ wire-backend ];
+            };
+          };
         };
+
       flake = {
-        # The usual flake attributes can be defined here, including system-
-        # agnostic ones like nixosModule and system-enumerating ones, although
-        # those are more easily expressed in perSystem.
+
+        nixosModules.default = {
+          imports = [
+            inputs.wire.nixosModules.default
+            ./modules
+          ];
+        };
+
+        nixosModules.without-wire = {
+          imports = [ ./modules ];
+        };
+
       };
     };
 }

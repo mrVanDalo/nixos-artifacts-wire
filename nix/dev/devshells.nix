@@ -20,16 +20,9 @@
 
       devshells.default = {
 
-        commands = [
-          {
-            help = "example command";
-            name = "example";
-            command = "echo 'this is an example command'";
-          }
-        ];
-
         packages = [
-          # packages used in commands or in devshell
+          # `artifacts` with the wire backend, to generate the example secrets
+          self'.packages.default
         ];
       };
     };

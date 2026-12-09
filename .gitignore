@@ -1,3 +1,6 @@
 !.envrc
 
 .terraform*
+
+# plain text secrets of the example hive
+/unsecure-secrets/

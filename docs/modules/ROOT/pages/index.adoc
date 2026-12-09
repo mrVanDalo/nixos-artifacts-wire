@@ -16,7 +16,7 @@ or xref:nixos-artifacts::what-is-nixos-artifacts.adoc[What is NixOS Artifacts] f
 .From the artifact definition to the file on the machine
 [mermaid]
 ----
-flowchart LR
+flowchart TD
     definition["artifacts.store in your NixOS configuration"]
 
     subgraph deployer["Your computer, in the root of your flake"]

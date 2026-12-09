@@ -4,3 +4,7 @@
 
 # plain text secrets of the example hive
 /unsecure-secrets/
+
+# Antora documentation build output
+/build/
+/.cache/

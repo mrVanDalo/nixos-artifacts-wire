@@ -1,0 +1,115 @@
+= Directory Layout
+
+The `nixos-artifacts-wire` backend stores the secrets as plain text files in a
+structured directory hierarchy. The hierarchy separates the secrets of one
+machine from the shared secrets.
+
+include::partial$no-encryption-warning.adoc[]
+
+== Overview
+
+The storage structure follows this pattern:
+
+[source]
+----
+unsecure-secrets/
+├── machines/
+│   └── <machineName>/
+│       └── <artifactName>/
+│           └── <fileName>
+└── shared/
+    └── <artifactName>/
+        └── <fileName>
+----
+
+== Path Components
+
+=== Store Directory
+
+The root directory for all secrets, configured with the
+xref:options-nixos.adoc#_artifacts_config_wire_storedir[`storeDir`] option.
+The default is `unsecure-secrets` in the root of your flake.
+
+=== Context Directories
+
+==== `machines/`
+
+Contains the secrets of the NixOS machines. Each machine has its own
+subdirectory.
+
+* **Used when**: The artifact does not set `shared`
+* **Directory name**: xref:options-nixos.adoc#_artifacts_config_wire_machinename[`machineName`], which defaults to `networking.hostName`
+* **Deployed to**: The machine that defines the artifact
+
+==== `shared/`
+
+Contains the secrets that are the same on two or more machines. The backend
+stores a shared artifact one time.
+
+* **Used when**: The artifact sets `shared = true`
+* **Deployed to**: Each machine that defines the artifact
+
+Example artifact definition:
+
+[source,nix]
+----
+artifacts.store.my-shared-secret = {
+  shared = true;
+  files = {
+    "api-key" = { };
+  };
+};
+----
+
+== Example Layout
+
+A typical repository structure:
+
+[source]
+----
+unsecure-secrets/
+├── machines/
+│   ├── laptop/
+│   │   └── wifi-password/
+│   │       └── psk
+│   └── server/
+│       └── database/
+│           ├── password
+│           └── root-password
+└── shared/
+    └── backup-encryption-key/
+        └── key
+----
+
+.Which machine gets which file
+[mermaid]
+----
+flowchart LR
+    subgraph store["unsecure-secrets"]
+        wifi["machines/laptop/wifi-password/psk"]
+        database["machines/server/database/password"]
+        root["machines/server/database/root-password"]
+        backup["shared/backup-encryption-key/key"]
+    end
+
+    laptop(["laptop"])
+    server(["server"])
+
+    wifi --> laptop
+    backup --> laptop
+    backup --> server
+    database --> server
+    root --> server
+----
+
+In this example:
+
+* `wifi-password` belongs to `laptop`, and wire deploys it only to `laptop`
+* The `database` secrets belong to `server`
+* `backup-encryption-key` is shared, and wire deploys the same file to the two machines
+
+== File Names
+
+The file name in the store directory is the attribute name in `files`.
+The name and the location of the file on the machine come from the `path` option of the file,
+see xref:how-it-works.adoc#_key_mapping[Key Mapping].

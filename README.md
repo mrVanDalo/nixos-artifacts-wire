@@ -8,9 +8,25 @@ your flake repository. A NixOS module maps each file to one
 [wire key](https://wire.althaea.zone/guides/keys), and wire copies the file to
 the machine.
 
+> [!IMPORTANT]
+> This project is in alpha. The options, the directory layout and the behavior
+> can change at any time.
+
 > [!WARNING]
 > This backend does not encrypt. Each secret is a plain text file in
 > `unsecure-secrets`. Do not publish this directory.
+
+## Documentation
+
+The full documentation is an [Antora](https://antora.org/) component in `docs`.
+It is part of the
+[nixos-artifacts documentation](https://mrvandalo.github.io/nixos-artifacts/).
+
+```sh
+nix run .#build-docs-options   # generate the options page from the NixOS module
+nix run .#build-docs           # build the site to build/site
+nix run .#serve-docs           # build the site and serve it at http://localhost:8000
+```
 
 ## Directory layout
 
@@ -69,8 +85,8 @@ An artifact with `shared = true` is in `shared`. All other artifacts are in
 ```
 
 1. Run `nix run` in the root of your flake to generate the secrets.
-2. Run `wire apply` in the root of your flake to deploy the machines and their
-   keys.
+2. Run `wire apply switch` in the root of your flake to deploy the machines and
+   their keys.
 
 `nixosModules.default` includes the wire NixOS module. Use
 `nixosModules.without-wire` when you import `wire.nixosModules.default`
@@ -99,8 +115,8 @@ Each file of an artifact with the backend `wire` becomes the key
 | `mode`               | `permissions`      |
 
 The default `path` is in `/run/artifacts`, which does not persist across a
-reboot. Run `wire apply` again after a reboot, or set `path` to a persistent
-location.
+reboot. Run `wire apply keys` again after a reboot, or set `path` to a
+persistent location.
 
 ## Limits
 
@@ -161,7 +177,7 @@ Run all commands in the root of this repository. The directory
    ```
 
 The example machines have no real target host. To test `wire apply`, set
-`deployment.target` of a machine in `nix/dev/examples.nix` to a host that you
+`deployment.target.hosts` of a machine in `nix/dev/examples.nix` to a host that you
 can reach with SSH.
 
 ## License

@@ -1,0 +1,186 @@
+= Integrate with NixOS
+
+This guide shows how to integrate nixos-artifacts-wire into your NixOS configuration and your wire hive.
+
+== Module Setup
+
+Add the required inputs, import the modules and create the hive:
+
+[source,nix]
+----
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.wire.url = "github:forallsys/wire"; <1>
+  inputs.nixos-artifacts.url = "github:mrVanDalo/nixos-artifacts"; <2>
+  inputs.nixos-artifacts-wire.url = "github:mrVanDalo/nixos-artifacts-wire"; <3>
+  inputs.nixos-artifacts-wire.inputs.wire.follows = "wire"; <4>
+
+  outputs = inputs@{ self, nixpkgs, ... }: {
+    wire = inputs.wire.makeHive { <5>
+      inherit (self) nixosConfigurations;
+      meta.nixpkgs = import nixpkgs { localSystem = "x86_64-linux"; };
+      my-host = { };
+    };
+
+    nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
+      modules = [
+        inputs.nixos-artifacts.nixosModules.default <6>
+        inputs.nixos-artifacts-wire.nixosModules.default <7>
+        # Your host configuration:
+        ({ config, pkgs, ... }: {
+          networking.hostName = "my-host";
+          nixpkgs.hostPlatform = "x86_64-linux";
+          artifacts.default.backend = "wire"; <8>
+
+          # Configure the wire backend
+          artifacts.config.wire = {
+            storeDir = "unsecure-secrets"; <9>
+            machineName = "my-host"; <10>
+          };
+        })
+      ];
+    };
+  };
+}
+----
+<1> wire, which deploys the machines and the keys
+<2> Core artifacts framework
+<3> wire backend for artifacts
+<4> Use the wire revision of your flake, see <<_one_wire_revision>>
+<5> The hive that the `wire` command reads
+<6> Core artifacts options
+<7> wire backend options (includes `wire.nixosModules.default`)
+<8> Set wire as the default backend
+<9> xref:options-nixos.adoc#_artifacts_config_wire_storedir[Directory where the secrets are stored]. This value is the default.
+<10> xref:options-nixos.adoc#_artifacts_config_wire_machinename[Directory name of this machine]. The default is `networking.hostName`.
+
+== Module Variants
+
+Two module variants are available:
+
+`nixosModules.default`::
+Includes the wire NixOS module. Use this for standard setups.
+
+`nixosModules.without-wire`::
+Only provides the nixos-artifacts integration. Use this if you import
+`wire.nixosModules.default` in a different part of your configuration.
+
+== One wire Revision
+
+Your flake and nixos-artifacts-wire each have a `wire` input.
+`makeHive` adds the wire module of your `wire` input to each machine, and
+`nixosModules.default` adds the wire module of the input of nixos-artifacts-wire.
+With two different wire revisions, the two modules declare the `deployment` options two times, and the evaluation fails.
+
+.The `follows` line makes the two inputs the same revision
+[mermaid]
+----
+flowchart TD
+    flake["your flake"]
+    core["nixos-artifacts"]
+    plugin["nixos-artifacts-wire"]
+    wire["wire"]
+
+    flake --> core
+    flake --> plugin
+    flake --> wire
+    plugin -. "inputs.wire.follows = wire" .-> wire
+----
+
+== The Store Directory
+
+xref:options-nixos.adoc#_artifacts_config_wire_storedir[`storeDir`] is an absolute or a relative path.
+
+Relative path::
+Resolves against the working directory of `artifacts` and of `wire`.
+Run the two commands in the root of your flake.
+The default `"unsecure-secrets"` is then the directory next to your `flake.nix`.
+
+Absolute path::
+The two commands work in each working directory.
+The path must exist on each computer that runs `artifacts` or `wire`.
+
+[source,nix]
+----
+{
+  artifacts.config.wire.storeDir = "/home/alice/nixos-configuration/unsecure-secrets";
+}
+----
+
+== Accessing Secrets at Runtime
+
+After the deployment, there are two methods to get the path of a secret.
+
+=== Via nixos-artifacts
+
+Use the artifacts path reference directly:
+
+[source,nix]
+----
+{ config, ... }:
+{
+  services.my-service = {
+    passwordFile = config.artifacts.store.my-secret.files.password.path;
+  };
+}
+----
+
+=== Via wire
+
+Each file of an artifact is a wire key with the name `<artifact-name>-<file-name>`.
+You can use the standard wire options of that key:
+
+[source,nix]
+----
+{ config, ... }:
+{
+  services.my-service = {
+    # Artifact `my-secret` with file `password` becomes `my-secret-password`
+    passwordFile = config.deployment.keys.my-secret-password.path;
+  };
+
+  # The service does not start before the key is on the machine.
+  systemd.services.my-service.requires = [
+    config.deployment.keys.my-secret-password.service
+  ];
+}
+----
+
+The two methods give the same path, because nixos-artifacts-wire maps `artifacts.store` to `deployment.keys`.
+The wire options also give you the https://wire.althaea.zone/guides/keys[key service] of each key.
+
+== Path, Owner and Mode
+
+The options of the artifact file set the target of the wire key:
+
+include::partial$key-mapping.adoc[]
+
+[source,nix]
+----
+{
+  artifacts.store.my-secret.files.password = {
+    path = "/var/lib/my-service/password";
+    owner = "my-service";
+    group = "my-service";
+    mode = "0440";
+  };
+}
+----
+
+== More Than One Backend
+
+Only the artifacts whose backend is `wire` become wire keys.
+An artifact can use a different backend than the default:
+
+[source,nix]
+----
+{
+  artifacts.default.backend = "agenix";
+  artifacts.store.my-secret.backend = "wire";
+}
+----
+
+== Next Steps
+
+* xref:how-it-works.adoc[How the backend works]
+* xref:directory-layout.adoc[Understand the directory structure]

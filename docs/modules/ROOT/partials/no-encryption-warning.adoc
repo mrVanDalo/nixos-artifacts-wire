@@ -1,0 +1,3 @@
+WARNING: This backend does not encrypt.
+Each secret is a plain text file in `unsecure-secrets`.
+Do not publish this directory.

@@ -1,0 +1,62 @@
+= NixOS Artifacts Wire
+
+https://github.com/mrVanDalo/nixos-artifacts-wire[nixos-artifacts-wire] is a backend for
+xref:nixos-artifacts::index.adoc[nixos-artifacts] that uses
+https://wire.althaea.zone/[wire] to deploy secrets to NixOS machines.
+
+include::partial$alpha-note.adoc[]
+
+include::partial$no-encryption-warning.adoc[]
+
+_New to nixos-artifacts?_ See xref:nixos-artifacts::getting-started.adoc[Getting Started] for the framework basics,
+or xref:nixos-artifacts::what-is-nixos-artifacts.adoc[What is NixOS Artifacts] for an overview of concepts.
+
+== How It Works
+
+.From the artifact definition to the file on the machine
+[mermaid]
+----
+flowchart LR
+    definition["artifacts.store in your NixOS configuration"]
+
+    subgraph deployer["Your computer, in the root of your flake"]
+        tui["artifacts TUI with the wire backend"]
+        files[("unsecure-secrets")]
+        wire["wire apply"]
+    end
+
+    subgraph machine["NixOS machine"]
+        secret["/run/artifacts/my-service/password"]
+    end
+
+    definition -- "generator and files" --> tui
+    definition -- "deployment.keys" --> wire
+    tui -- "writes plain text files" --> files
+    files -- "cat" --> wire
+    wire -- "uploads with SSH" --> secret
+----
+
+The `artifacts` TUI generates each secret and writes it to `unsecure-secrets`.
+The NixOS module tells wire where each file is.
+wire reads the file on your computer and uploads it to the machine.
+
+xref:getting-started.adoc[Get Started →]
+
+== What This Project Provides
+
+* CLI backend — Stores the generated artifacts as plain text files
+* NixOS module — Maps each artifact file to one wire key in `deployment.keys`
+
+Home Manager is not supported, because wire deploys keys to NixOS machines only.
+
+== Documentation Overview
+
+* xref:getting-started.adoc[Getting Started]
+* xref:what-is-nixos-artifacts-wire.adoc[What is nixos-artifacts-wire] — Concepts, comparison and limits
+* Deep Dive
+** xref:how-it-works.adoc[How it works] — The steps from the generator to the machine
+** xref:configuration.adoc[NixOS configuration] — Full module reference
+* xref:directory-layout.adoc[Directory Layout] — Storage structure
+* xref:example-hive.adoc[Example Hive] — Try the backend in its own repository
+* Options
+** xref:options-nixos.adoc[NixOS]

@@ -1,0 +1,20 @@
+[cols="1,1,2"]
+|===
+| Artifact file option | wire key option | Default
+
+| `path`
+| `destDir` + `name`
+| `/run/artifacts/<artifact>/<file>`
+
+| `owner`
+| `user`
+| `root`
+
+| `group`
+| `group`
+| `root`
+
+| `mode`
+| `permissions`
+| `0400`
+|===

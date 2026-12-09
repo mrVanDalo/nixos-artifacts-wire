@@ -1,0 +1,156 @@
+= Getting Started
+
+This guide shows how to set up nixos-artifacts-wire for the secrets of a NixOS machine, from the flake inputs to the deployed file.
+
+include::partial$no-encryption-warning.adoc[]
+
+== Prerequisites
+
+Before you begin:
+
+. **wire** — Install the `wire` command, see the https://wire.althaea.zone/guides/installation[wire installation guide]
+. **SSH access** — wire connects to the machine with SSH
+
+== Step 1: Add Flake Inputs
+
+[source,nix]
+----
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    wire.url = "github:forallsys/wire";
+    nixos-artifacts.url = "github:mrVanDalo/nixos-artifacts";
+    nixos-artifacts-wire.url = "github:mrVanDalo/nixos-artifacts-wire";
+    nixos-artifacts-wire.inputs.wire.follows = "wire"; <1>
+  };
+
+  outputs = inputs@{ self, nixpkgs, ... }: {
+    nixosConfigurations.your-host = nixpkgs.lib.nixosSystem {
+      modules = [
+        inputs.nixos-artifacts.nixosModules.default
+        inputs.nixos-artifacts-wire.nixosModules.default
+        ./hosts/your-host
+      ];
+    };
+  };
+}
+----
+<1> Use one wire revision, see xref:configuration.adoc#_one_wire_revision[One wire Revision]
+
+== Step 2: Add the Hive
+
+wire reads the machines from the flake output `wire`.
+Add this output next to `nixosConfigurations`:
+
+[source,nix]
+----
+{
+  outputs = inputs@{ self, nixpkgs, ... }: {
+    wire = inputs.wire.makeHive {
+      inherit (self) nixosConfigurations; <1>
+      meta.nixpkgs = import nixpkgs { localSystem = "x86_64-linux"; };
+      your-host = { }; <2>
+    };
+  };
+}
+----
+<1> The hive uses your NixOS configurations
+<2> wire deploys only the configurations that you name here
+
+== Step 3: Configure the Backend
+
+In your host configuration (`hosts/your-host/default.nix`):
+
+[source,nix]
+----
+{
+  networking.hostName = "your-host";
+  nixpkgs.hostPlatform = "x86_64-linux";
+
+  artifacts.default.backend = "wire";
+}
+----
+
+The backend stores the secrets in `unsecure-secrets` in the root of your flake.
+Keep this directory out of public repositories:
+
+[source,shell]
+----
+echo "/unsecure-secrets/" >> .gitignore
+----
+
+== Step 4: Define an Artifact
+
+Create an artifact definition with a generator that creates the secret:
+
+[source,nix]
+----
+{ pkgs, ... }:
+
+{
+  artifacts.store.my-service = {
+    generator = pkgs.writeShellScript "generate-my-service" ''
+      ${pkgs.xkcdpass}/bin/xkcdpass --numwords 10 > "$out/password"
+    '';
+    files.password = { };
+  };
+}
+----
+
+== Step 5: Generate Secrets
+
+Run the artifacts TUI in the root of your flake:
+
+[source,shell]
+----
+nix run github:mrVanDalo/nixos-artifacts-wire
+----
+
+Select your machine and its artifacts in the TUI.
+The TUI then creates the secrets at:
+
+[source]
+----
+unsecure-secrets/
+└── machines/
+    └── your-host/
+        └── my-service/
+            └── password
+----
+
+== Step 6: Use Secrets in Configuration
+
+Use the path of the file from the artifacts store:
+
+[source,nix]
+----
+{ config, ... }:
+
+{
+  services.my-service = {
+    enable = true;
+    passwordFile = config.artifacts.store.my-service.files.password.path;
+  };
+}
+----
+
+== Step 7: Deploy and Verify
+
+Run wire in the root of your flake:
+
+[source,shell]
+----
+# Deploy the NixOS system and the keys
+wire apply switch --on your-host
+
+# Verify that the secret is on the machine
+ssh root@your-host cat /run/artifacts/my-service/password
+----
+
+To upload the keys without a new NixOS system, run `wire apply keys --on your-host`.
+
+== Next Steps
+
+* xref:how-it-works.adoc[How the backend works]
+* xref:configuration.adoc[Full NixOS integration reference]
+* xref:directory-layout.adoc[Understand the directory structure]

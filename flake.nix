@@ -25,6 +25,7 @@
 
       # Outputs are only built when the named partition is loaded. Consumers
       # of this flake as a dependency will not see these inputs.
+      partitionedAttrs.apps = "ci";
       partitionedAttrs.checks = "ci";
       partitionedAttrs.formatter = "ci";
       partitionedAttrs.devShells = "dev";
@@ -37,7 +38,9 @@
         extraInputsFlake = ./nix/ci;
         module = {
           imports = [
+            ./nix/ci/docs.nix
             ./nix/ci/formatter.nix
+            ./nix/ci/options.nix
           ];
         };
       };

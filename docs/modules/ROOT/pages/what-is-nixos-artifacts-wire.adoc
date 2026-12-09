@@ -1,0 +1,118 @@
+= What is nixos-artifacts-wire?
+
+nixos-artifacts-wire is a backend implementation for
+xref:nixos-artifacts::index.adoc[nixos-artifacts] that uses
+https://wire.althaea.zone/[wire] to deploy secrets to NixOS machines.
+
+include::partial$alpha-note.adoc[]
+
+include::partial$no-encryption-warning.adoc[]
+
+== Components
+
+This project provides two components that work together:
+
+CLI Backend::
+Implements the artifacts TUI backend.
+The TUI generates each artifact and stores its files as plain text in a
+xref:directory-layout.adoc[structured directory layout].
+
+[source,shell]
+----
+nix run github:mrVanDalo/nixos-artifacts-wire
+----
+
+NixOS Module::
+Maps each file of an artifact to one https://wire.althaea.zone/guides/keys[wire key].
+wire reads the file on the computer that runs `wire apply` and uploads it to the machine.
+
+.The two components and the directory that connects them
+[mermaid]
+----
+flowchart TD
+    subgraph backend["CLI backend"]
+        check["check: does each file exist?"]
+        serialize["serialize: copy the generated files"]
+    end
+
+    layout[("unsecure-secrets")]
+
+    subgraph module["NixOS module"]
+        options["artifacts.config.wire: storeDir and machineName"]
+        keys["deployment.keys: one key for each file"]
+    end
+
+    check -- "reads" --> layout
+    serialize -- "writes" --> layout
+    options -- "sets the directory names" --> backend
+    options --> keys
+    keys -- "points to" --> layout
+----
+
+The backend scripts and the NixOS module read the same two options.
+Thus the scripts write each file to the location where wire reads it.
+
+== Contexts
+
+[cols="1,2,3"]
+|===
+| Context | Directory | Use Case
+
+| NixOS
+| `unsecure-secrets/machines/<machineName>/`
+| Secrets of one machine (services, root configuration)
+
+| Shared
+| `unsecure-secrets/shared/<artifact>/`
+| Secrets that are the same on two or more machines
+
+| Home Manager
+| Not supported
+| wire deploys keys to NixOS machines only
+|===
+
+== Comparison with Plain wire Keys
+
+|===
+| Feature | Plain wire keys | nixos-artifacts-wire
+
+| Secret creation
+| You create each secret manually
+| A generator creates each secret
+
+| Secret location
+| You select the source of each key
+| Structured layout for machines and shared secrets
+
+| Key definition
+| One `deployment.keys` entry for each secret
+| The module creates the entries from `artifacts.store`
+
+| Target path, owner and mode
+| Options of the wire key
+| Options of the artifact file, the same for all backends
+|===
+
+== When to Use This Backend
+
+Use the wire backend when:
+
+- You deploy your machines with wire.
+- You want the secret to stay out of the Nix store.
+- Plain text files on your computer are acceptable, for example for a test environment.
+
+Use an encrypted backend, for example
+xref:nixos-artifacts-agenix::index.adoc[nixos-artifacts-agenix], when you
+keep secrets in a repository that other persons can read.
+
+== Limits
+
+- The secrets have no encryption on the computer that runs `artifacts` and `wire`.
+- Home Manager artifacts are not supported.
+- The default target path is in `/run/artifacts`, which does not persist across a reboot.
+  Run `wire apply keys` again after a reboot, or set the
+  xref:nixos-artifacts::options-nixos.adoc[`path`] of the file to a persistent location.
+- wire names the helper unit of a key `<file name>-key.service`.
+  Two keys with the same file name share one unit.
+- A relative xref:options-nixos.adoc[`storeDir`] resolves against the working directory.
+  Run `artifacts` and `wire` in the root of your flake.

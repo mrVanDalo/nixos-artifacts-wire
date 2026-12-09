@@ -1,0 +1,9 @@
+* xref:getting-started.adoc[Getting Started]
+* xref:what-is-nixos-artifacts-wire.adoc[What is nixos-artifacts-wire]
+* Deep Dive
+** xref:how-it-works.adoc[How it works]
+** xref:configuration.adoc[NixOS configuration]
+* xref:directory-layout.adoc[Directory Layout]
+* xref:example-hive.adoc[Example Hive]
+* Options
+** xref:options-nixos.adoc[NixOS]

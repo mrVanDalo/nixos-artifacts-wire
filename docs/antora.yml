@@ -1,0 +1,5 @@
+name: nixos-artifacts-wire
+title: NixOS Artifacts Wire
+version: latest
+nav:
+  - modules/ROOT/nav.adoc

@@ -1,0 +1,2 @@
+IMPORTANT: This project is in alpha.
+The options, the directory layout and the behavior can change at any time.

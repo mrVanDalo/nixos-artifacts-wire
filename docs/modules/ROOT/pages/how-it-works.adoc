@@ -1,0 +1,95 @@
+= How It Works
+
+The backend has two parts: scripts that the `artifacts` TUI runs, and a NixOS module that wire evaluates.
+The two parts share one contract, which is the xref:directory-layout.adoc[directory layout].
+
+== From the Generator to the Machine
+
+.One artifact, from the first run of the TUI to the file on the machine
+[mermaid]
+----
+sequenceDiagram
+    actor user as You
+    participant tui as artifacts TUI
+    participant scripts as wire backend scripts
+    participant store as unsecure-secrets
+    participant wire as wire
+    participant machine as NixOS machine
+
+    user->>tui: nix run
+    tui->>scripts: check
+    scripts->>store: does each file exist?
+    store-->>scripts: no
+    scripts-->>tui: exit code 1
+    tui->>tui: run the generator
+    tui->>scripts: serialize
+    scripts->>store: copy the files with mode 600
+
+    user->>wire: wire apply switch
+    wire->>wire: evaluate deployment.keys
+    wire->>store: cat the file
+    store-->>wire: secret text
+    wire->>machine: upload the key, set owner, group and mode
+    wire->>machine: activate the NixOS system
+----
+
+== Generate and Store
+
+The TUI runs two scripts of the backend for each artifact.
+
+`check`::
+Examines if each file of the artifact is in the store directory.
+The exit code 0 tells the TUI that the artifact exists.
+The TUI then does not run the generator.
+
+`serialize`::
+Copies each file that the generator created to the store directory.
+The files get the mode `600`.
+
+The two scripts get the options
+xref:options-nixos.adoc[`storeDir` and `machineName`] from the NixOS configuration of the machine.
+An artifact with `shared = true` is stored one time in `shared`.
+All other artifacts are stored in `machines/<machineName>`.
+
+.How the scripts select the directory of an artifact
+[mermaid]
+----
+flowchart TD
+    start(["artifact"]) --> context{"shared = true?"}
+    context -- "no" --> machine["storeDir/machines/machineName/artifact"]
+    context -- "yes" --> shared["storeDir/shared/artifact"]
+    machine --> file(["one plain text file for each entry in files"])
+    shared --> file
+----
+
+== Deploy
+
+The NixOS module reads `artifacts.store` and keeps the artifacts whose backend is `wire`.
+Each file of such an artifact becomes the key `deployment.keys."<artifact>-<file>"`.
+
+[source,nix]
+----
+deployment.keys."my-service-password" = {
+  name = "password"; <1>
+  destDir = "/run/artifacts/my-service"; <1>
+  user = "root"; <2>
+  group = "root"; <2>
+  permissions = "0400"; <2>
+  source = [ "cat" "unsecure-secrets/machines/your-host/my-service/password" ]; <3>
+};
+----
+<1> The two parts of the `path` of the artifact file
+<2> The `owner`, `group` and `mode` of the artifact file
+<3> wire runs this command on your computer and uploads the output
+
+The `source` is a command, because wire uses a text value as the secret itself.
+The secret is thus not in the Nix store, and it is not part of the evaluation.
+
+=== Key Mapping
+
+include::partial$key-mapping.adoc[]
+
+== Next Steps
+
+* xref:configuration.adoc[NixOS configuration]
+* xref:directory-layout.adoc[Understand the directory structure]

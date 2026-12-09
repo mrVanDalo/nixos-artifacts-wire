@@ -1,0 +1,52 @@
+== artifacts{zwsp}.config{zwsp}.wire{zwsp}.machineName
+
+Machine identifier in the directory structure{zwsp}. Secrets of this machine are in ``{zwsp}+<+{zwsp}storeDir{gt}/machines/{zwsp}+<+{zwsp}machineName{gt}/``{zwsp}.
+
+
+
+__Type:__ string
+
+
+
+__Default:__
+
+[source,nix]
+----
+config.networking.hostName
+----
+
+
+
+== artifacts{zwsp}.config{zwsp}.wire{zwsp}.storeDir
+
+
+
+Directory that stores the secrets as plain text files{zwsp}. The ``artifacts`` command writes the files, and wire reads them when it deploys the keys{zwsp}.
+
+The path is absolute or relative{zwsp}. A relative path resolves against the working directory of ``artifacts`` and of ``wire``{zwsp}. Run both commands in the root of your flake; the default then points to ``unsecure-secrets`` next to your ``flake{zwsp}.nix``{zwsp}.
+
+The files have no encryption{zwsp}.
+
+
+
+__Type:__ string
+
+
+
+__Default:__
+
+[source,nix]
+----
+"unsecure-secrets"
+----
+
+
+
+__Example:__
+
+[source,nix]
+----
+"/home/alice/nixos-configuration/unsecure-secrets"
+----
+
+

@@ -1,0 +1,87 @@
+= Example Hive
+
+The repository of nixos-artifacts-wire is also its test repository.
+It has an example hive with two machines in `nix/dev/examples.nix`.
+
+.The example hive and its artifacts
+[mermaid]
+----
+flowchart LR
+    subgraph hive["wire hive"]
+        one(["machine-one"])
+        two(["machine-two"])
+    end
+
+    password_one["service-password of machine-one"]
+    password_two["service-password of machine-two"]
+    token["cluster-token, shared"]
+
+    password_one --> one
+    token --> one
+    token --> two
+    password_two --> two
+----
+
+Each machine has the artifact `service-password`.
+The two machines share the artifact `cluster-token`.
+
+== Try It
+
+Run all commands in the root of the repository.
+The directory `unsecure-secrets` is in `.gitignore`.
+
+. Start the `artifacts` TUI with the wire backend, then select each artifact and generate it:
++
+[source,shell]
+----
+nix run
+----
+
+. Examine the files that the backend wrote:
++
+[source,shell]
+----
+find unsecure-secrets -type f
+----
++
+The result must be:
++
+[source]
+----
+unsecure-secrets/machines/machine-one/service-password/password
+unsecure-secrets/machines/machine-two/service-password/password
+unsecure-secrets/shared/cluster-token/token
+----
+
+. Start `nix run` again.
+Each artifact must show that it exists, and the TUI must not generate it again.
+
+. Examine the keys that wire deploys to a machine:
++
+[source,shell]
+----
+nix eval --json .#wire.nodes.machine-one.config.deployment._keys
+----
++
+Each key has a `source` command that reads one file from step 2, for example
+`cat unsecure-secrets/shared/cluster-token/token`.
+
+== Deploy to a Real Machine
+
+The example machines have no real target host.
+To test `wire apply`, set `deployment.target.hosts` of a machine in
+`nix/dev/examples.nix` to a host that you can reach with SSH.
+
+== Build the Documentation
+
+[source,shell]
+----
+# Generate the options page from the NixOS module
+nix run .#build-docs-options
+
+# Build the site to build/site
+nix run .#build-docs
+
+# Build the site and serve it at http://localhost:8000
+nix run .#serve-docs
+----
